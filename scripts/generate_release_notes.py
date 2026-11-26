@@ -7,18 +7,24 @@ commit/PR. That's the wrong shape for "what changed between 0.90.0 and
 already-parsed sections python-semantic-release writes, so there is nothing
 to hand-author or keep in sync by hand. See #475.
 
-What it does NOT do: this only reads/writes local files. It is not wired
-into release.yml -- run it manually (e.g. before a docs push) or add it as a
-release step later once the terse format has been used for a few releases.
+Wiring: `.github/workflows/release.yml` runs this script in the release commit
+(right after `semantic-release version` prepends the new CHANGELOG section), so
+the summary picks up every release with no manual edit. On PRs,
+`.github/workflows/changelog-sync.yml` runs it with `--check`, so an edit to
+CHANGELOG.md that does not also regenerate this file fails CI instead of
+drifting (#988).
 
 Usage:
     python scripts/generate_release_notes.py [--limit N]
+    python scripts/generate_release_notes.py --check
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import re
+import sys
 from pathlib import Path
 
 
@@ -185,11 +191,39 @@ def main() -> None:
         default=None,
         help="Only include the N most recent versions (default: all).",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit non-zero if RELEASE_NOTES.md is out of date instead of writing it.",
+    )
     args = parser.parse_args()
 
     versions = parse_changelog(CHANGELOG.read_text())
-    OUTPUT.write_text(render(versions, args.limit))
-    print(f"Wrote {OUTPUT.relative_to(ROOT)} ({len(versions)} versions).")
+    rendered = render(versions, args.limit)
+    output_rel = OUTPUT.relative_to(ROOT)
+
+    if args.check:
+        current = OUTPUT.read_text() if OUTPUT.exists() else ""
+        if current != rendered:
+            sys.stdout.writelines(
+                difflib.unified_diff(
+                    current.splitlines(keepends=True),
+                    rendered.splitlines(keepends=True),
+                    fromfile=str(output_rel),
+                    tofile=f"{output_rel} (regenerated)",
+                )
+            )
+            print(
+                f"\n{output_rel} is out of date with CHANGELOG.md.\n"
+                "Run `python scripts/generate_release_notes.py` and commit the result.",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+        print(f"{output_rel} is up to date.")
+        return
+
+    OUTPUT.write_text(rendered)
+    print(f"Wrote {output_rel} ({len(versions)} versions).")
 
 
 if __name__ == "__main__":

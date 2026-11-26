@@ -1,0 +1,49 @@
+# Fails when RELEASE_NOTES.md or docs-site/docs/changelog.md has drifted from
+# CHANGELOG.md.
+#
+# Both files are generated from CHANGELOG.md by scripts/ (see
+# generate_release_notes.py and generate_site_changelog.py) and the release
+# workflow regenerates them into every release commit. Before #988 both had
+# silently stopped being updated: RELEASE_NOTES.md showed v0.91.0 and the
+# docs-site changelog page v0.42.0 while the package was on 0.96.x and
+# CHANGELOG.md was current. This job runs the generators with --check so that
+# an edit to CHANGELOG.md (contributors do add entries to its [Unreleased]
+# section in PRs) that does not also regenerate the derived files fails
+# instead of drifting, and a hand-edit of either generated file fails too.
+#
+# Path-filtered like link-check.yml: the check only matters when one of these
+# files changes.
+name: changelog-sync
+
+on:
+  pull_request:
+    paths:
+      - "CHANGELOG.md"
+      - "RELEASE_NOTES.md"
+      - "docs-site/docs/changelog.md"
+      - "scripts/generate_release_notes.py"
+      - "scripts/generate_site_changelog.py"
+      - ".github/workflows/changelog-sync.yml"
+  push:
+    branches: [master]
+    paths:
+      - "CHANGELOG.md"
+      - "RELEASE_NOTES.md"
+      - "docs-site/docs/changelog.md"
+      - "scripts/generate_release_notes.py"
+      - "scripts/generate_site_changelog.py"
+      - ".github/workflows/changelog-sync.yml"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check the generated changelog files are up to date
+        run: |
+          python scripts/generate_release_notes.py --check
+          python scripts/generate_site_changelog.py --check

@@ -241,6 +241,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: semantic-release version --no-commit --no-tag --no-push --no-vcs-release
 
+      - name: Regenerate RELEASE_NOTES.md and the docs-site changelog from CHANGELOG
+        if: steps.version.outputs.next_version != ''
+        run: |
+          # Both files are derived from CHANGELOG.md and committed with the
+          # release below. They are regenerated here, after the new version's
+          # section was prepended above, so they can never go stale again --
+          # before #988 RELEASE_NOTES.md stopped at v0.91.0 and the docs-site
+          # changelog page at v0.42.0 while CHANGELOG.md was current.
+          # changelog-sync.yml runs the same scripts with --check on PRs.
+          python scripts/generate_release_notes.py
+          python scripts/generate_site_changelog.py
+
       - name: Sync README badges + landing page (version + live test count)
         if: steps.version.outputs.next_version != ''
         run: python scripts/sync_release_badges.py
@@ -277,8 +289,12 @@ jobs:
           # there; omitting it would silently discard that sync every release.
           # landing/sitemap.xml is included for the same reason: the sync bumps
           # the home page's <lastmod>.
+          # RELEASE_NOTES.md and docs-site/docs/changelog.md are regenerated
+          # from CHANGELOG.md by the step above; committing them keeps the
+          # published changelog and summary current with the release (#988).
           git add pyproject.toml veloxquant_mlx/__init__.py CHANGELOG.md README.md \
-                  landing/index.html landing/sitemap.xml
+                  landing/index.html landing/sitemap.xml \
+                  RELEASE_NOTES.md docs-site/docs/changelog.md
           git commit -m "chore(release): ${{ steps.version.outputs.next_version }} [skip ci]"
           # Annotated (-a), not lightweight: `git push --follow-tags` pushes ONLY
           # annotated tags, so a lightweight tag here is created locally on the

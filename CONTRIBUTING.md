@@ -97,7 +97,9 @@ Three separate places hold docs, each for a different purpose:
   notes. Hand-written, not built into a site.
 - [`docs-site/`](docs-site/) -- the user-facing guide at
   [veloxquant.dev](https://veloxquant.dev/) (Docusaurus): installation, quickstart,
-  the algorithm overview, and per-feature guides. Hand-written.
+  the algorithm overview, and per-feature guides. Hand-written, except
+  `docs-site/docs/changelog.md`, which is generated from `CHANGELOG.md` (see
+  [Releases](#releases)).
 - [`docs_sphinx/`](docs_sphinx/) -- the API reference published on Read the Docs,
   generated from `veloxquant_mlx`'s docstrings via Sphinx autodoc. Don't hand-write
   content here beyond `index.md`/`quickstart.md`/`changelog.md` -- to change what
@@ -291,6 +293,15 @@ or no package-affecting commits ends green with no tag and no upload.
 - **Hotfix:** a maintainer can run the same workflow with `dry_run` unticked
   to release immediately. Use this for security fixes and regressions in the
   latest release, not for routine `fix:` commits, which wait for Sunday.
+- **Changelog files are generated:** `RELEASE_NOTES.md` (the terse per-version
+  summary) and `docs-site/docs/changelog.md` (the changelog page on the docs
+  site) are both derived from `CHANGELOG.md` by
+  `scripts/generate_release_notes.py` and
+  `scripts/generate_site_changelog.py`. `release.yml` regenerates them into
+  every release commit, so they follow each release with no manual edit. If
+  your PR edits `CHANGELOG.md` yourself (for example, adding an `[Unreleased]`
+  entry), run both scripts and commit the result -- the `changelog-sync`
+  workflow fails the PR otherwise. Never hand-edit either generated file.
 
 ## Code of conduct
 
